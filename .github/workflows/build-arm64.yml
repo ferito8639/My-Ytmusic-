@@ -42,7 +42,11 @@ jobs:
             unzip -q -o "$SOURCE_ZIP" -d "$WORKDIR"
           else
             echo "No local source zip found; downloading latest release from TeamBitChord/BitChord..."
-            LATEST_TAG="$(curl -fsSL https://api.github.com/repos/TeamBitChord/BitChord/releases/latest | jq -r '.tag_name')"
+            LATEST_TAG="$(curl -fsSL https://api.github.com/repos/TeamBitChord/BitChord/releases/latest | jq -r '.tag_name // empty')"
+            if [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "null" ]; then
+              echo "::error::Could not determine latest release tag from GitHub API."
+              exit 1
+            fi
             echo "Latest tag detected: $LATEST_TAG"
             curl -fsSL "https://github.com/TeamBitChord/BitChord/archive/refs/tags/${LATEST_TAG}.zip" -o "$RUNNER_TEMP/latest_src.zip"
             unzip -q -o "$RUNNER_TEMP/latest_src.zip" -d "$WORKDIR"
@@ -99,6 +103,43 @@ jobs:
             ./gradlew :app:assembleProdRelease --no-daemon --stacktrace
           else
             gradle :app:assembleProdRelease --no-daemon --stacktrace
+          fi
+
+      - name: Sign unsigned APK if needed (for direct install)
+        env:
+          PROJECT_DIR: ${{ steps.find_project.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_DIR="$PROJECT_DIR/app/build/outputs/apk/prod/release"
+          UNSIGNED_APK="$(find "$APK_DIR" -maxdepth 1 -type f -name '*arm64-v8a*unsigned*.apk' | head -n 1 || true)"
+          if [ -n "$UNSIGNED_APK" ]; then
+            SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+            APKSIGNER="$SDK_DIR/build-tools/${BUILD_TOOLS}/apksigner"
+            KEYSTORE="$RUNNER_TEMP/debug.keystore"
+            if [ ! -f "$KEYSTORE" ]; then
+              keytool -genkeypair -v \
+                -keystore "$KEYSTORE" \
+                -storepass android \
+                -keypass android \
+                -alias androiddebugkey \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            SIGNED_APK="${UNSIGNED_APK/-unsigned.apk/-signed.apk}"
+            "$APKSIGNER" sign \
+              --ks "$KEYSTORE" \
+              --ks-pass pass:android \
+              --key-pass pass:android \
+              --ks-key-alias androiddebugkey \
+              --out "$SIGNED_APK" \
+              "$UNSIGNED_APK"
+            rm -f "$UNSIGNED_APK"
+            echo "Signed APK created: $SIGNED_APK"
+          else
+            echo "APK is already signed; skipping debug signing."
           fi
 
       - name: Upload My Yt Music ARM64 APK
