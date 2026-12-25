@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      COMPILE_SDK: "36"
+      COMPILE_SDK: "37"
       MIN_SDK: "36"
       TARGET_SDK: "36"
       BUILD_TOOLS: "36.0.0"
@@ -64,17 +64,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK (API 36)
+      - name: Set up Android SDK (API 36 & 37)
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-36 platforms;android-37 build-tools;36.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Apply overlay patch script (API 36, arm64-v8a, R8, EasyList, yt-dlp)
+      - name: Apply overlay patch script (compileSdk 37, min/target 36, arm64-v8a, R8, EasyList, yt-dlp)
         env:
           PROJECT_DIR: ${{ steps.find_project.outputs.project_dir }}
         shell: bash
