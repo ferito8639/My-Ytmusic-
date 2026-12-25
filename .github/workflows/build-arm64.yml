@@ -1,0 +1,102 @@
+name: Build BitChord ARM64 (Android 16+)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      COMPILE_SDK: "36"
+      MIN_SDK: "36"
+      TARGET_SDK: "36"
+      BUILD_TOOLS: "36.0.0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch latest source zip or use highest local zip
+        id: find_project
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKDIR="$RUNNER_TEMP/bitchord_src"
+          OVERLAY_DIR="$RUNNER_TEMP/bitchord_overlay"
+          rm -rf "$WORKDIR" "$OVERLAY_DIR"
+          mkdir -p "$WORKDIR" "$OVERLAY_DIR"
+
+          # Extract our custom overlay zip
+          OVERLAY_ZIP="$(find . -maxdepth 2 -type f -name 'bitchord-custom-overlay*.zip' | sort -V | tail -n 1 || true)"
+          if [ -z "$OVERLAY_ZIP" ]; then
+            echo "::error::bitchord-custom-overlay.zip not found in repository."
+            exit 1
+          fi
+          unzip -q -o "$OVERLAY_ZIP" -d "$OVERLAY_DIR"
+
+          # Pick highest local source zip (excluding overlay zip)
+          SOURCE_ZIP="$(find . -maxdepth 2 -type f -name '*.zip' ! -name 'bitchord-custom-overlay*.zip' | sort -V | tail -n 1 || true)"
+
+          if [ -n "$SOURCE_ZIP" ]; then
+            echo "Using local source zip: $SOURCE_ZIP"
+            unzip -q -o "$SOURCE_ZIP" -d "$WORKDIR"
+          else
+            echo "No local source zip found; downloading latest release from TeamBitChord/BitChord..."
+            LATEST_TAG="$(curl -fsSL https://api.github.com/repos/TeamBitChord/BitChord/releases/latest | jq -r '.tag_name')"
+            echo "Latest tag detected: $LATEST_TAG"
+            curl -fsSL "https://github.com/TeamBitChord/BitChord/archive/refs/tags/${LATEST_TAG}.zip" -o "$RUNNER_TEMP/latest_src.zip"
+            unzip -q -o "$RUNNER_TEMP/latest_src.zip" -d "$WORKDIR"
+          fi
+
+          PROJECT_DIR="$(find "$WORKDIR" -maxdepth 4 -type f \( -name 'settings.gradle.kts' -o -name 'settings.gradle' \) | head -n 1 | xargs -r dirname || true)"
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "::error::Could not locate settings.gradle.kts inside source archive."
+            exit 1
+          fi
+
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "overlay_dir=$OVERLAY_DIR" >> "$GITHUB_OUTPUT"
+          echo "Detected project directory: $PROJECT_DIR"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK (API 36)
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Apply overlay patch script
+        env:
+          PROJECT_DIR: ${{ steps.find_project.outputs.project_dir }}
+        shell: bash
+        run: |
+          python3 "${{ steps.find_project.outputs.overlay_dir }}/patch_bitchord.py"
+
+      - name: Build ARM64 Release APK
+        working-directory: ${{ steps.find_project.outputs.project_dir }}
+        shell: bash
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          else
+            gradle :app:assembleRelease --no-daemon --stacktrace
+          fi
+
+      - name: Upload ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BitChord-arm64-v8a-android16
+          path: ${{ steps.find_project.outputs.project_dir }}/app/build/outputs/apk/release/*arm64-v8a*.apk
+          if-no-files-found: error
