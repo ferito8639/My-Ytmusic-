@@ -1,4 +1,4 @@
-name: Build BitChord ARM64 (Android 16+)
+name: Build My Yt Music ARM64 (Android 16+)
 
 on:
   push:
@@ -23,19 +23,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          WORKDIR="$RUNNER_TEMP/bitchord_src"
-          OVERLAY_DIR="$RUNNER_TEMP/bitchord_overlay"
+          WORKDIR="$RUNNER_TEMP/my_yt_music_src"
+          OVERLAY_DIR="$RUNNER_TEMP/my_yt_music_overlay"
           rm -rf "$WORKDIR" "$OVERLAY_DIR"
           mkdir -p "$WORKDIR" "$OVERLAY_DIR"
 
-          OVERLAY_ZIP="$(find . -maxdepth 2 -type f -name 'bitchord-custom-overlay*.zip' | sort -V | tail -n 1 || true)"
+          OVERLAY_ZIP="$(find . -maxdepth 2 -type f -name 'my-yt-music-overlay*.zip' | sort -V | tail -n 1 || true)"
           if [ -z "$OVERLAY_ZIP" ]; then
-            echo "::error::bitchord-custom-overlay.zip not found in repository."
+            echo "::error::my-yt-music-overlay.zip not found in repository."
             exit 1
           fi
           unzip -q -o "$OVERLAY_ZIP" -d "$OVERLAY_DIR"
 
-          SOURCE_ZIP="$(find . -maxdepth 2 -type f -name '*.zip' ! -name 'bitchord-custom-overlay*.zip' | sort -V | tail -n 1 || true)"
+          SOURCE_ZIP="$(find . -maxdepth 2 -type f -name '*.zip' ! -name 'my-yt-music-overlay*.zip' ! -name 'bitchord-custom-overlay*.zip' | sort -V | tail -n 1 || true)"
 
           if [ -n "$SOURCE_ZIP" ]; then
             echo "Using local source zip: $SOURCE_ZIP"
@@ -83,22 +83,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Apply overlay patch script (compileSdk 37, min/target 36, arm64-v8a, R8, EasyList, yt-dlp)
+      - name: Apply overlay patch script (My Yt Music, API 36/37, arm64-v8a, R8, EasyList, yt-dlp)
         env:
           PROJECT_DIR: ${{ steps.find_project.outputs.project_dir }}
         shell: bash
         run: |
           python3 "${{ steps.find_project.outputs.overlay_dir }}/patch_bitchord.py"
 
-      - name: Inspect WearBridge.kt around line 1167
-        working-directory: ${{ steps.find_project.outputs.project_dir }}
-        shell: bash
-        run: |
-          if [ -f "app/src/main/java/com/music/bitchord/wear/WearBridge.kt" ]; then
-            nl -ba app/src/main/java/com/music/bitchord/wear/WearBridge.kt | sed -n '1,40p;1155,1180p'
-          fi
-
-      - name: Build ARM64 Prod Release APK
+      - name: Build My Yt Music ARM64 Prod Release APK
         working-directory: ${{ steps.find_project.outputs.project_dir }}
         shell: bash
         run: |
@@ -109,9 +101,9 @@ jobs:
             gradle :app:assembleProdRelease --no-daemon --stacktrace
           fi
 
-      - name: Upload ARM64 APK
+      - name: Upload My Yt Music ARM64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: BitChord-arm64-v8a-android16
+          name: My-Yt-Music-arm64-v8a-android16
           path: ${{ steps.find_project.outputs.project_dir }}/app/build/outputs/apk/prod/release/*arm64-v8a*.apk
           if-no-files-found: error
