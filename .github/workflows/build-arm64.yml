@@ -90,6 +90,14 @@ jobs:
         run: |
           python3 "${{ steps.find_project.outputs.overlay_dir }}/patch_bitchord.py"
 
+      - name: Inspect WearBridge.kt around line 1167
+        working-directory: ${{ steps.find_project.outputs.project_dir }}
+        shell: bash
+        run: |
+          if [ -f "app/src/main/java/com/music/bitchord/wear/WearBridge.kt" ]; then
+            nl -ba app/src/main/java/com/music/bitchord/wear/WearBridge.kt | sed -n '1,40p;1155,1180p'
+          fi
+
       - name: Build ARM64 Prod Release APK
         working-directory: ${{ steps.find_project.outputs.project_dir }}
         shell: bash
