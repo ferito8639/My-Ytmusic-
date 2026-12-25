@@ -1,4 +1,4 @@
-name: Build My Yt Music ARM64 (Android 16+)
+name: Build My Yt Music 2 ARM64 (Android 16+)
 
 on:
   push:
@@ -87,14 +87,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Apply overlay patch script (My Yt Music, API 36/37, arm64-v8a, R8, EasyList, yt-dlp)
+      - name: Apply overlay patch script (My Yt Music 2, API 36/37, arm64-v8a, R8, EasyList, yt-dlp)
         env:
           PROJECT_DIR: ${{ steps.find_project.outputs.project_dir }}
         shell: bash
         run: |
           python3 "${{ steps.find_project.outputs.overlay_dir }}/patch_bitchord.py"
 
-      - name: Build My Yt Music ARM64 Prod Release APK
+      - name: Build My Yt Music 2 ARM64 Prod Release APK
         working-directory: ${{ steps.find_project.outputs.project_dir }}
         shell: bash
         run: |
@@ -142,9 +142,9 @@ jobs:
             echo "APK is already signed; skipping debug signing."
           fi
 
-      - name: Upload My Yt Music ARM64 APK
+      - name: Upload My Yt Music 2 ARM64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: My-Yt-Music-arm64-v8a-android16
+          name: My-Yt-Music-2-arm64-v8a-android16
           path: ${{ steps.find_project.outputs.project_dir }}/app/build/outputs/apk/prod/release/*arm64-v8a*.apk
           if-no-files-found: error
