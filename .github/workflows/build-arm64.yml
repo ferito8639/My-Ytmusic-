@@ -64,10 +64,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK (API 36 & 37)
+      - name: Set up Android SDK (API 36 & 37.0)
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-36 platforms;android-37 build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.0.0'
+
+      - name: Link android-37 alias to android-37.0 for AGP compatibility
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
+            ln -sfn "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37"
+          fi
+          ls -la "$SDK_DIR/platforms/"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
