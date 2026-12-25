@@ -28,7 +28,6 @@ jobs:
           rm -rf "$WORKDIR" "$OVERLAY_DIR"
           mkdir -p "$WORKDIR" "$OVERLAY_DIR"
 
-          # Extract our custom overlay zip
           OVERLAY_ZIP="$(find . -maxdepth 2 -type f -name 'bitchord-custom-overlay*.zip' | sort -V | tail -n 1 || true)"
           if [ -z "$OVERLAY_ZIP" ]; then
             echo "::error::bitchord-custom-overlay.zip not found in repository."
@@ -36,7 +35,6 @@ jobs:
           fi
           unzip -q -o "$OVERLAY_ZIP" -d "$OVERLAY_DIR"
 
-          # Pick highest local source zip (excluding overlay zip)
           SOURCE_ZIP="$(find . -maxdepth 2 -type f -name '*.zip' ! -name 'bitchord-custom-overlay*.zip' | sort -V | tail -n 1 || true)"
 
           if [ -n "$SOURCE_ZIP" ]; then
@@ -76,27 +74,27 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Apply overlay patch script
+      - name: Apply overlay patch script (API 36, arm64-v8a, R8, EasyList, yt-dlp)
         env:
           PROJECT_DIR: ${{ steps.find_project.outputs.project_dir }}
         shell: bash
         run: |
           python3 "${{ steps.find_project.outputs.overlay_dir }}/patch_bitchord.py"
 
-      - name: Build ARM64 Release APK
+      - name: Build ARM64 Prod Release APK
         working-directory: ${{ steps.find_project.outputs.project_dir }}
         shell: bash
         run: |
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+            ./gradlew :app:assembleProdRelease --no-daemon --stacktrace
           else
-            gradle :app:assembleRelease --no-daemon --stacktrace
+            gradle :app:assembleProdRelease --no-daemon --stacktrace
           fi
 
       - name: Upload ARM64 APK
         uses: actions/upload-artifact@v4
         with:
           name: BitChord-arm64-v8a-android16
-          path: ${{ steps.find_project.outputs.project_dir }}/app/build/outputs/apk/release/*arm64-v8a*.apk
+          path: ${{ steps.find_project.outputs.project_dir }}/app/build/outputs/apk/prod/release/*arm64-v8a*.apk
           if-no-files-found: error
